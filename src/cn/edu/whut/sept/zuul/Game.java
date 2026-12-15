@@ -1,3 +1,5 @@
+package cn.edu.whut.sept.zuul;
+
 /**
  * 该类是“World-of-Zuul”应用程序的主类。
  * 《World of Zuul》是一款简单的文本冒险游戏。用户可以在一些房间组成的迷宫中探险。
@@ -10,12 +12,15 @@
  *
  * @author  Michael Kölling and David J. Barnes
  * @version 1.0
+ * @see Room
+ * @see Parser
  */
-package cn.edu.whut.sept.zuul;
-
 public class Game
 {
+    /** 负责读取玩家输入并生成命令对象的解析器。 */
     private Parser parser;
+
+    /** 玩家当前所在的房间。 */
     private Room currentRoom;
 
     /**
@@ -23,6 +28,7 @@ public class Game
      */
     public Game()
     {
+        // 先创建房间并连接出口，再创建输入解析器
         createRooms();
         parser = new Parser();
     }
@@ -68,11 +74,14 @@ public class Game
         // Enter the main command loop.  Here we repeatedly read commands and
         // execute them until the game is over.
 
+        // finished 为 true 时表示玩家输入了退出命令，主循环结束
         boolean finished = false;
         while (! finished) {
+            // 读取并解析一条命令，再交给 processCommand 执行
             Command command = parser.getCommand();
             finished = processCommand(command);
         }
+        // 主循环结束后输出告别信息
         System.out.println("Thank you for playing.  Good bye.");
     }
 
@@ -98,11 +107,13 @@ public class Game
     {
         boolean wantToQuit = false;
 
+        // 命令词为空说明输入无法识别，提示后继续游戏
         if(command.isUnknown()) {
             System.out.println("I don't know what you mean...");
             return false;
         }
 
+        // 根据命令词分派到对应的处理方法；当前使用 if-else 链实现
         String commandWord = command.getCommandWord();
         if (commandWord.equals("help")) {
             printHelp();
@@ -144,9 +155,11 @@ public class Game
             return;
         }
 
+        // 第二个单词就是玩家想前往的方向
         String direction = command.getSecondWord();
 
         // Try to leave current room.
+        // 从当前房间的出口表中查找该方向对应的相邻房间
         Room nextRoom = currentRoom.getExit(direction);
 
         if (nextRoom == null) {
@@ -164,6 +177,7 @@ public class Game
      */
     private boolean quit(Command command)
     {
+        // quit 后若还有第二个单词，说明输入格式不符合预期，暂不退出
         if(command.hasSecondWord()) {
             System.out.println("Quit what?");
             return false;
