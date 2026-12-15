@@ -124,7 +124,7 @@ classDiagram
 - 房间和出口用 `setExit` 在 `Game.createRooms()` 中手工硬编码建立，`Room` 只依赖 `HashMap` 保存邻接关系；若两个房间互相 `setExit` 时参数写错，容易出现单向出口。
 - `Parser` 只取输入的前两个词，之后的词被忽略；`CommandWords` 的命令列表是静态数组，新增命令需要同时改词表和 `processCommand()`。
 - `Room.getExitString()` 通过字符串拼接逐个追加出口，多次拼接会产生临时字符串，可用 `StringBuilder` 改进。
-- 模板没有 `look`、`back` 等命令，也没有物品、玩家等类，可扩展空间大。
+- 原模板没有 `look`、`back` 等命令，也没有物品、玩家等类，可扩展空间大。
 - `Game.processCommand()` 用 `commandWord.equals(...)` 逐个比较命令词，新增命令要同时改多个地方，可考虑改成命令对象或枚举。
 
 ## 二、代码标注
@@ -132,3 +132,31 @@ classDiagram
 按任务要求，我在 `src/cn/edu/whut/sept/zuul/` 下新增了 `package-info.java`，给包补了说明；其余 6 个类也参照 `Game` 的写法补齐了 Javadoc，包括类说明、字段说明以及方法的功能、`@param` 和 `@return`。主循环、命令分派、出口查找、输入分词这些地方比较容易看混，我另外加了行内注释。
 
 这次只改注释，没有动程序逻辑。用 `javadoc` 生成过文档，格式能正常解析；重新编译后运行了一遍，`help`、`go`、`quit` 的行为和原来一样。
+
+## 三、样例工程的设计改进
+
+### 3.1 命令分派方式的改进
+
+原来的 `Game.processCommand()` 用一串 if-else 根据命令词决定调用哪个方法，`CommandWords` 里又单独维护了一份命令词数组。每加一个命令，至少要改命令分派、命令词表两个地方，命令一多这个方法会越来越长，也容易漏改。
+
+我改成了“命令处理器 + 映射表”的写法：
+
+- 新增 `CommandHandler` 接口，里面只有一个 `execute(Command)` 方法，返回布尔值表示游戏是否要结束。
+- `Game` 中用 `LinkedHashMap<String, CommandHandler>` 保存命令词和处理器，在 `createCommandHandlers()` 里登记 `go`、`quit`、`help` 三个命令。`processCommand()` 只负责按命令词查处理器并执行。
+- `Parser` 和 `CommandWords` 不再自己写死命令词，而是接收 `Game` 映射表中的命令词集合。这样新增命令只需要在 `createCommandHandlers()` 中登记一次，解析、帮助列表和命令执行都会生效。
+- 映射表用 `LinkedHashMap`，`help` 输出命令的顺序仍然是 `go`、`quit`、`help`。
+
+改完后用同一组输入（`help`、`go east`、`go west`、`go north`、`go`、`look`、`quit now`、`quit`）分别运行改动前后的程序，输出逐行一致；编译和 `javadoc` 生成也都通过了。
+
+## 四、功能扩充
+
+### 4.1 back 命令
+
+原模板走错房间后只能重新输入方向回去。我照着 README 里第 2、3 个扩充点实现了 `back` 命令，并让它支持连续回退：
+
+- 在 `Game` 中增加 `roomHistory`（`ArrayDeque<Room>` 实现）。每次 `go` 成功进入新房间时，把离开的旧房间压入栈中；`go` 失败（没写方向或没有门）时不做记录。
+- `back` 命令从栈顶取出上一个房间，把 `currentRoom` 改回去并打印该房间的描述，因此连续输入 `back` 可以一层层退回到起点。
+- 没有可返回的房间时提示 `You are at the beginning. There is no way back.`；`back` 后面多带参数时提示 `Back where?`。
+- 在 `createCommandHandlers()` 中登记 `back` 就够了，命令词表和解析器会自动识别它，`help` 显示的命令变成 `go  back  quit  help`。
+
+手动测试了几种情况：起点直接输入 `back`、进入房间后 `back`、连续 `back` 逐层返回、`go` 失败后 `back`，以及 `back now` 这种带多余参数的情况，输出都和预期一致。

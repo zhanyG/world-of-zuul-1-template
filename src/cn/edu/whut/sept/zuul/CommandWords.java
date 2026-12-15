@@ -1,29 +1,28 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.Collection;
+
 /**
  * 命令词表，保存并查询游戏中所有合法的命令词。
  *
- * <p>当前版本支持 {@code go}、{@code quit}、{@code help} 三个命令。
- * 新增命令时需要同时在 {@link #validCommands} 中添加命令词，
- * 并在 {@link Game#processCommand(Command)} 中增加对应的处理分支。</p>
+ * <p>命令词由 {@link Game} 在登记命令处理器时传入，因此新增命令只需要在
+ * {@link Game#createCommandHandlers()} 中登记一次，解析器和帮助信息会自动更新。</p>
  *
  * @version 1.0
  */
 public class CommandWords
 {
     /** 所有合法命令词的列表。 */
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+    private final String[] validCommands;
 
     /**
-     * 创建命令词表。
+     * 使用指定的命令词创建命令词表。
      *
-     * <p>命令词保存在静态数组中，构造方法无需额外初始化。</p>
+     * @param commandWords 所有合法命令词
      */
-    public CommandWords()
+    public CommandWords(Collection<String> commandWords)
     {
-        // 命令词已由静态字段初始化，这里无需额外操作
+        validCommands = commandWords.toArray(new String[0]);
     }
 
     /**

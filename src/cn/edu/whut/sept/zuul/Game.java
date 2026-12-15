@@ -1,5 +1,10 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * 该类是“World-of-Zuul”应用程序的主类。
  * 《World of Zuul》是一款简单的文本冒险游戏。用户可以在一些房间组成的迷宫中探险。
@@ -23,14 +28,21 @@ public class Game
     /** 玩家当前所在的房间。 */
     private Room currentRoom;
 
+    /** 命令词到命令处理器的映射，保持命令词的注册顺序。 */
+    private final Map<String, CommandHandler> commandHandlers = new LinkedHashMap<>();
+
+    /** 走过的房间，用于 back 命令逐层返回；栈顶是上一个房间。 */
+    private final Deque<Room> roomHistory = new ArrayDeque<>();
+
     /**
      * 创建游戏并初始化内部数据和解析器.
      */
     public Game()
     {
-        // 先创建房间并连接出口，再创建输入解析器
+        // 先创建房间并连接出口，再登记命令并创建输入解析器
         createRooms();
-        parser = new Parser();
+        createCommandHandlers();
+        parser = new Parser(commandHandlers.keySet());
     }
 
     /**
@@ -62,6 +74,29 @@ public class Game
         office.setExit("west", lab);
 
         currentRoom = outside;  // start game outside
+    }
+
+    /**
+     * 创建命令词与对应处理器的映射表。
+     *
+     * <p>注册顺序同时决定 help 命令显示命令词的顺序。新增命令时只需在这里
+     * 登记命令词和处理器，解析器会自动接受该命令，帮助信息也会列出它。</p>
+     */
+    private void createCommandHandlers()
+    {
+        commandHandlers.put("go", command -> {
+            goRoom(command);
+            return false;
+        });
+        commandHandlers.put("back", command -> {
+            goBack(command);
+            return false;
+        });
+        commandHandlers.put("quit", this::quit);
+        commandHandlers.put("help", command -> {
+            printHelp();
+            return false;
+        });
     }
 
     /**
@@ -105,27 +140,19 @@ public class Game
      */
     private boolean processCommand(Command command)
     {
-        boolean wantToQuit = false;
-
         // 命令词为空说明输入无法识别，提示后继续游戏
         if(command.isUnknown()) {
             System.out.println("I don't know what you mean...");
             return false;
         }
 
-        // 根据命令词分派到对应的处理方法；当前使用 if-else 链实现
-        String commandWord = command.getCommandWord();
-        if (commandWord.equals("help")) {
-            printHelp();
+        // 按命令词查找对应的处理器，再由处理器决定是否结束游戏
+        CommandHandler handler = commandHandlers.get(command.getCommandWord());
+        if (handler == null) {
+            System.out.println("I don't know what you mean...");
+            return false;
         }
-        else if (commandWord.equals("go")) {
-            goRoom(command);
-        }
-        else if (commandWord.equals("quit")) {
-            wantToQuit = quit(command);
-        }
-        // else command not recognised.
-        return wantToQuit;
+        return handler.execute(command);
     }
 
     // implementations of user commands:
@@ -166,9 +193,36 @@ public class Game
             System.out.println("There is no door!");
         }
         else {
+            // 记下离开的房间，成功进入新房间后再更新当前位置
+            roomHistory.push(currentRoom);
             currentRoom = nextRoom;
             System.out.println(currentRoom.getLongDescription());
         }
+    }
+
+    /**
+     * 执行back指令，回到上一个进入过的房间。
+     *
+     * <p>每成功移动一次就记录一个房间，重复使用 back 可以逐层返回。
+     * 已经在起点且没有可返回的房间时给出提示；该命令不接受参数。</p>
+     *
+     * @param command 玩家输入的back命令
+     */
+    private void goBack(Command command)
+    {
+        if (command.hasSecondWord()) {
+            System.out.println("Back where?");
+            return;
+        }
+
+        if (roomHistory.isEmpty()) {
+            System.out.println("You are at the beginning. There is no way back.");
+            return;
+        }
+
+        // 取出最近离开的房间并更新当前位置
+        currentRoom = roomHistory.pop();
+        System.out.println(currentRoom.getLongDescription());
     }
 
     /**

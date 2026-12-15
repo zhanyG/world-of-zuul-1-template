@@ -7,6 +7,7 @@
  * {@link cn.edu.whut.sept.zuul.Parser} 负责解析玩家输入，
  * {@link cn.edu.whut.sept.zuul.CommandWords} 与
  * {@link cn.edu.whut.sept.zuul.Command} 表示命令词表和命令对象，
+ * {@link cn.edu.whut.sept.zuul.CommandHandler} 定义命令处理接口，
  * {@link cn.edu.whut.sept.zuul.Room} 表示游戏中的房间及其出口。</p>
  *
  * @version 1.0
